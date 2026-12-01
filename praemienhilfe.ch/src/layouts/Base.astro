@@ -8,7 +8,8 @@ import '../styles/global.css';
 import { htmlLang, getDictionary, localePath, t } from '../i18n/index.js';
 import { getLocalizedUrls } from '../i18n/pageUrls.js';
 import { breadcrumbSchema, crumbsFor, faqSchema, organizationSchema, websiteSchema } from '../seo/schema.js';
-import { normalizeGa4Id } from '../lib/analytics.js';
+import { normalizeGa4Id, SITE } from '../lib/analytics.js';
+import { posthogBootstrapScript } from '../lib/posthog.js';
 
 export interface Props {
   title: string;
@@ -139,7 +140,11 @@ const mobileCtaLabel = cantonName ? t(dict, 'mobileCta.canton', { canton: canton
       }]);
     </script>
 
-    <!-- 6) LEAD ATTRIBUTION: first landing of this tab session (UTM, referrer,
+    <!-- 6) PostHog EU Cloud. Empty PUBLIC_POSTHOG_KEY leaves this off.
+         Loads only after the HubSpot analytics grant above. Replay stays off. -->
+    <script is:inline set:html={posthogBootstrapScript(import.meta.env.PUBLIC_POSTHOG_KEY, import.meta.env.PUBLIC_POSTHOG_HOST, SITE)}></script>
+
+    <!-- 7) LEAD ATTRIBUTION: first landing of this tab session (UTM, referrer,
          landing page). Sent only with a form. No cookies, no extra analytics. -->
     <script>
       import { rememberFirstTouch } from '../lib/attribution.js';

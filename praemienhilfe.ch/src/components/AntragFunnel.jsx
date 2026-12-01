@@ -271,7 +271,7 @@ export default function AntragFunnel({ lang = 'de', dict } = {}) {
   const activeStage = stageIndexForStep(step);
 
   return (
-    <div className="min-h-screen bg-[#F5F7F8] flex flex-col lg:flex-row">
+    <div className="ph-no-capture min-h-screen bg-[#F5F7F8] flex flex-col lg:flex-row" data-private>
       <aside className="hidden lg:flex lg:flex-col lg:w-[300px] lg:flex-shrink-0 bg-white border-r border-[#E2E8EA] p-8">
         <a href="/" target="_blank" rel="noopener" className="flex items-center gap-3 no-underline">
           <svg width="34" height="34" viewBox="0 0 40 40" aria-hidden="true">

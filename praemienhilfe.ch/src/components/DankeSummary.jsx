@@ -41,7 +41,7 @@ export default function DankeSummary() {
   const d = getDictionary(lang);
 
   return (
-    <div className="w-full max-w-[480px] bg-white border border-[#E2E8EA] rounded-[10px] shadow-[0_3px_16px_rgba(26,26,42,0.07)] px-7 pt-8 pb-7 text-center">
+    <div data-private className="ph-no-capture w-full max-w-[480px] bg-white border border-[#E2E8EA] rounded-[10px] shadow-[0_3px_16px_rgba(26,26,42,0.07)] px-7 pt-8 pb-7 text-center">
       <div className="w-12 h-12 mx-auto rounded-full bg-swiss-green/10 flex items-center justify-center">
         <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#3D8B37" strokeWidth="2.4" strokeLinecap="round" aria-hidden="true">
           <path d="M4 13l5 5L20 7"></path>

@@ -2,8 +2,10 @@
 //
 // The public project token is build-time config (PUBLIC_POSTHOG_KEY). An empty
 // or non-project value leaves PostHog off. Ingestion is EU Cloud only. The
-// inline bootstrap in Base.astro runs this script: it does not load array.js
-// until the HubSpot analytics grant is on, and it never starts session replay.
+// inline bootstrap in Base.astro runs this script: it does not load array.js,
+// autocapture, or session replay until the PostHog choice in the cookie
+// banner is accepted.
+// Replay masks every input and any form, data-private, or ph-no-capture text.
 
 export const POSTHOG_EU_API_HOST = 'https://eu.i.posthog.com';
 export const POSTHOG_EU_UI_HOST = 'https://eu.posthog.com';
@@ -32,8 +34,8 @@ export function posthogInitOptions(host) {
     persistence: 'localStorage+cookie',
     capture_pageview: true,
     capture_pageleave: true,
-    autocapture: false,
-    disable_session_recording: true,
+    autocapture: true,
+    disable_session_recording: false,
     opt_out_capturing_by_default: true,
     session_recording: {
       maskAllInputs: true,
@@ -98,6 +100,7 @@ function boot(){
   if (window.__PH_POSTHOG_BOOTED && window.posthog){
     window.__PH_POSTHOG_ON=true;
     try { window.posthog.opt_in_capturing({ captureEventName: false }); } catch (e) {}
+    try { window.posthog.startSessionRecording(); } catch (e) {}
     return;
   }
   window.__PH_POSTHOG_BOOTED=true;
@@ -106,7 +109,7 @@ function boot(){
   ph._i=[];
   ph.people=[];
   ph.__SV=1;
-  var methods='capture register register_once unregister opt_in_capturing opt_out_capturing stopSessionRecording set_config get_distinct_id reset'.split(' ');
+  var methods='capture register register_once unregister opt_in_capturing opt_out_capturing startSessionRecording stopSessionRecording set_config get_distinct_id reset'.split(' ');
   for (var m=0;m<methods.length;m++){
     (function(name){
       ph[name]=function(){
@@ -117,7 +120,7 @@ function boot(){
     })(methods[m]);
   }
   OPTIONS.loaded=function(client){
-    if (window.__PH_ANALYTICS_CONSENT!=='granted'){
+    if (window.__PH_POSTHOG_CONSENT!=='granted'){
       window.__PH_POSTHOG_ON=false;
       try { client.stopSessionRecording(); } catch (e) {}
       try { client.opt_out_capturing(); } catch (e) {}
@@ -126,6 +129,7 @@ function boot(){
     window.__PH_POSTHOG_ON=true;
     try { client.register({ site: SITE, hostname: location.hostname }); } catch (e) {}
     try { client.opt_in_capturing({ captureEventName: false }); } catch (e) {}
+    try { client.startSessionRecording(); } catch (e) {}
   };
   ph._i.push([window.__PH_POSTHOG_KEY, OPTIONS, 'posthog']);
   var el=document.createElement('script');
@@ -139,8 +143,8 @@ function boot(){
   else document.documentElement.appendChild(el);
 }
 function sync(){
-  if (window.__PH_ANALYTICS_CONSENT==='granted') boot();
-  else if (window.__PH_ANALYTICS_CONSENT==='denied') shutdown();
+  if (window.__PH_POSTHOG_CONSENT==='granted') boot();
+  else if (window.__PH_POSTHOG_CONSENT==='denied') shutdown();
 }
 window.addEventListener('ph-analytics-consent', sync);
 sync();

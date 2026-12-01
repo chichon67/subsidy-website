@@ -244,5 +244,40 @@
     },
     "confirmationNote": "En breve recibirá una confirmación por correo electrónico.",
     "backHome": "Volver al inicio"
+  },
+  "cookies": {
+    "title": "Cookies y rastreadores",
+    "body": "Los rastreadores solo funcionan si usted lo acepta. Aceptar permite todos los rastreadores activos. Configurar abre la elección de cada uno.",
+    "accept": "Aceptar",
+    "setup": "Configurar",
+    "panelTitle": "Configuración de rastreadores",
+    "panelBody": "Cada rastreador se puede aceptar o rechazar por separado.",
+    "save": "Guardar selección",
+    "accepted": "Aceptado",
+    "refused": "Rechazado",
+    "close": "Cerrar",
+    "settings": "Configuración de cookies",
+    "trackers": {
+      "gtm": {
+        "name": "Google Tag Manager",
+        "body": "Carga el gestor de etiquetas de Google de este sitio (GTM-KPB3KQXN)."
+      },
+      "ads": {
+        "name": "Google Ads",
+        "body": "Mide las conversiones de anuncios (AW-18005574565)."
+      },
+      "ga4": {
+        "name": "Google Analytics",
+        "body": "Mide las visitas a este sitio."
+      },
+      "hubspot": {
+        "name": "HubSpot",
+        "body": "Seguimiento de HubSpot para este sitio."
+      },
+      "posthog": {
+        "name": "PostHog",
+        "body": "Analítica de producto con autocapture y grabación de sesiones. Los campos del formulario y del cálculo permanecen enmascarados."
+      }
+    }
   }
 }

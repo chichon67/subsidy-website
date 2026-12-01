@@ -77,3 +77,15 @@ body {
 .phone-field-input.PhoneInputInput:focus {
   border-color: #0087a0;
 }
+
+/* Returning visitors already chose. Hide the banner before the client script runs. */
+html[data-ph-consent='saved'] [data-cookie-banner-root] {
+  display: none;
+}
+
+/* This site draws its own banner. HubSpot's bar must not add a third button. */
+#hs-eu-cookie-confirmation,
+#hs-eu-cookie-confirmation-inner,
+div[id^='hs-eu-cookie'] {
+  display: none !important;
+}

@@ -105,17 +105,21 @@ test('generate_lead params are allowlisted and reject personal data', () => {
 test('a pending lead is sent once consent and the measurement id are both present', () => {
   const storage = memoryStorage();
   stashPendingGenerateLead(leadInput, storage);
-  assert.equal(takePendingGenerateLead({ consent: false, ga4Id: 'G-ABC1234' }, storage).action, 'wait');
+  assert.equal(takePendingGenerateLead({ ga4Id: 'G-ABC1234' }, storage).action, 'wait');
   assert.ok(storage.getItem(PENDING_LEAD_KEY));
-  assert.equal(takePendingGenerateLead({ consent: true, ga4Id: '' }, storage).action, 'drop');
+  assert.equal(takePendingGenerateLead({ ga4Consent: false, ga4Id: 'G-ABC1234' }, storage).action, 'drop');
   assert.equal(storage.getItem(PENDING_LEAD_KEY), null);
 
   stashPendingGenerateLead(leadInput, storage);
-  const sent = takePendingGenerateLead({ consent: true, ga4Id: 'G-ABC1234' }, storage);
+  assert.equal(takePendingGenerateLead({ ga4Consent: true, ga4Id: '' }, storage).action, 'drop');
+  assert.equal(storage.getItem(PENDING_LEAD_KEY), null);
+
+  stashPendingGenerateLead(leadInput, storage);
+  const sent = takePendingGenerateLead({ ga4Consent: true, ga4Id: 'G-ABC1234' }, storage);
   assert.equal(sent.action, 'send');
   assert.deepEqual(sent.event, leadInput);
   assert.equal(storage.getItem(PENDING_LEAD_KEY), null);
-  assert.equal(takePendingGenerateLead({ consent: true, ga4Id: 'G-ABC1234' }, storage).action, 'none');
+  assert.equal(takePendingGenerateLead({ ga4Consent: true, ga4Id: 'G-ABC1234' }, storage).action, 'none');
 });
 
 test('a stale pending lead is dropped and never sent', () => {
@@ -124,7 +128,7 @@ test('a stale pending lead is dropped and never sent', () => {
     PENDING_LEAD_KEY,
     JSON.stringify({ ...leadInput, stashedAt: Date.now() - LEAD_MAX_AGE_MS - 1000 })
   );
-  const decision = takePendingGenerateLead({ consent: true, ga4Id: 'G-ABC1234' }, storage);
+  const decision = takePendingGenerateLead({ ga4Consent: true, ga4Id: 'G-ABC1234' }, storage);
   assert.equal(decision.action, 'drop');
   assert.equal(storage.getItem(PENDING_LEAD_KEY), null);
 });
@@ -137,7 +141,6 @@ test('flush fires generate_lead only after the consent flag is granted', () => {
   const win = {
     sessionStorage: storage,
     __PH_GA4_ID: 'G-ABC1234',
-    __PH_ANALYTICS_CONSENT: 'denied',
     gtag: (type, name, params) => calls.push({ type, name, params }),
     addEventListener: (name, fn) => {
       listeners[name] = fn;
@@ -150,7 +153,7 @@ test('flush fires generate_lead only after the consent flag is granted', () => {
   assert.deepEqual(calls, []);
   assert.ok(storage.getItem(PENDING_LEAD_KEY));
 
-  win.__PH_ANALYTICS_CONSENT = 'granted';
+  win.__PH_GA4_CONSENT = 'granted';
   listeners['ph-analytics-consent']();
   assert.equal(calls.length, 1);
   assert.equal(calls[0].name, 'generate_lead');
@@ -166,7 +169,7 @@ test('flush does not fire when the measurement id is empty', () => {
   const win = {
     sessionStorage: storage,
     __PH_GA4_ID: '',
-    __PH_ANALYTICS_CONSENT: 'granted',
+    __PH_GA4_CONSENT: 'granted',
     gtag: (...args) => calls.push(args),
     addEventListener() {},
     removeEventListener() {},
@@ -211,13 +214,13 @@ test('the cal click listener does not fire without consent and does not navigate
   const calls = [];
   const doc = fakeDocument({
     gtag: (type, name, params) => calls.push({ type, name, params }),
-    __PH_ANALYTICS_CONSENT: 'denied',
+    __PH_GA4_CONSENT: 'denied',
     __PH_GA4_ID: 'G-ABC1234',
     pathname: '/de/',
   });
   installCalLinkTracking(doc);
   doc.dispatchClick({ href: 'https://cal.com/evo/intro', cta: 'praemien-home' });
-  doc.defaultView.__PH_ANALYTICS_CONSENT = 'granted';
+  doc.defaultView.__PH_GA4_CONSENT = 'granted';
   doc.dispatchClick({ href: 'https://praemien-hilfe.ch/de/antrag' });
   doc.dispatchClick({ href: 'https://cal.com/evo/intro?phone=41760000000', cta: 'praemien-home' });
   assert.equal(calls.length, 1);
@@ -243,18 +246,23 @@ test('the antrag success path stashes a lead only after a confirmed response', (
   assert.equal(thankYou.includes('generate_lead'), false);
 });
 
-test('the layout keeps Consent Mode denied, the Ads tag, and GTM, and omits GA4 when the id is empty', () => {
+test('the layout keeps Consent Mode denied and does not load trackers before a choice', () => {
   const layout = read('src/layouts/Base.astro');
+  const consent = read('src/lib/consent.js');
   for (const key of ['ad_storage', 'analytics_storage', 'ad_user_data', 'ad_personalization']) {
     assert.match(layout, new RegExp(`${key}: 'denied'`));
   }
   assert.match(layout, /normalizeGa4Id\(import\.meta\.env\.PUBLIC_GA4_ID\)/);
-  assert.match(layout, /if \(ga4Id\) gtag\('config', ga4Id\)/);
-  assert.match(layout, /window\.__PH_GA4_ID = ga4Id/);
-  assert.match(layout, /window\.__PH_ANALYTICS_CONSENT = analytics \? 'granted' : 'denied'/);
-  assert.match(layout, /GTM-KPB3KQXN/);
-  assert.match(layout, /AW-18005574565/);
+  assert.match(layout, /consentBootstrapScript\(/);
+  assert.match(layout, /CookieBanner/);
   assert.match(layout, /installCalLinkTracking\(/);
+  assert.match(consent, /GTM-KPB3KQXN/);
+  assert.match(consent, /AW-18005574565/);
+  assert.match(consent, /js-eu1\.hs-scripts\.com\/147491840\.js/);
+  assert.equal(layout.includes('hs-script-loader'), false);
+  assert.equal(layout.includes('gtm.js?id='), false);
+  assert.equal(layout.includes('googletagmanager.com/gtag/js'), false);
+  assert.equal(layout.includes('addPrivacyConsentListener'), false);
   assert.equal(layout.includes('G-WCNB8PMS29'), false);
   assert.equal(/G-[A-Z0-9]{4,}/.test(layout), false);
   assert.equal(layout.includes("gtag('event', 'form_submit'"), false);
@@ -284,8 +292,8 @@ test('PostHog api host is the EU ingestion host only', () => {
   const options = posthogInitOptions('https://us.i.posthog.com');
   assert.equal(options.api_host, POSTHOG_EU_API_HOST);
   assert.equal(options.ui_host, 'https://eu.posthog.com');
-  assert.equal(options.autocapture, false);
-  assert.equal(options.disable_session_recording, true);
+  assert.equal(options.autocapture, true);
+  assert.equal(options.disable_session_recording, false);
   assert.equal(options.opt_out_capturing_by_default, true);
   assert.equal(options.person_profiles, 'identified_only');
   assert.equal(options.capture_pageview, true);
@@ -300,7 +308,7 @@ test('PostHog does not init without analytics consent or without a phc_ key', ()
   assert.equal(armed.includes('https://us.posthog.com'), false);
   assert.equal(armed.includes("api_host:'https://eu.posthog.com'"), false);
   assert.equal(armed.includes('api_host":"https://eu.posthog.com"'), false);
-  assert.equal(armed.includes('startSessionRecording'), false);
+  assert.match(armed, /startSessionRecording\(\)/);
   assert.equal(armed.includes('identify('), false);
   assert.match(armed, new RegExp(POSTHOG_ARRAY_SRC.replace(/[.]/g, '\\.')));
 
@@ -329,16 +337,17 @@ test('PostHog does not init without analytics consent or without a phc_ key', ()
   assert.equal(personal.sandbox.posthog, undefined);
 });
 
-test('PostHog init registers site praemien, stays opted out until consent, and keeps replay off', () => {
+test('PostHog init registers site praemien and starts replay only after consent', () => {
   const src = posthogBootstrapScript(POSTHOG_KEY, POSTHOG_EU_API_HOST);
   const ctx = bootPosthog(src, { consent: 'granted', hostname: 'www.praemien-hilfe.ch' });
   const queued = ctx.sandbox.posthog._i[0];
   assert.equal(queued[0], POSTHOG_KEY);
   assert.equal(queued[1].api_host, POSTHOG_EU_API_HOST);
   assert.equal(queued[1].ui_host, 'https://eu.posthog.com');
-  assert.equal(queued[1].autocapture, false);
-  assert.equal(queued[1].disable_session_recording, true);
+  assert.equal(queued[1].autocapture, true);
+  assert.equal(queued[1].disable_session_recording, false);
   assert.equal(queued[1].opt_out_capturing_by_default, true);
+  assert.equal(queued[1].session_recording.maskAllInputs, true);
   assert.equal(ctx.sandbox.__PH_POSTHOG_ON, true);
 
   const seen = [];
@@ -353,17 +362,26 @@ test('PostHog init registers site praemien, stays opted out until consent, and k
   assert.deepEqual(JSON.parse(JSON.stringify(seen)), [
     ['register', { site: 'praemien', hostname: 'www.praemien-hilfe.ch' }],
     ['opt_in', { captureEventName: false }],
+    ['start'],
   ]);
 
   ctx.deny();
   const calls = ctx.sandbox.posthog.filter(Array.isArray).map((entry) => entry[0]);
   assert.ok(calls.includes('stopSessionRecording'));
   assert.ok(calls.includes('opt_out_capturing'));
+  assert.equal(calls.includes('startSessionRecording'), false);
   assert.equal(ctx.sandbox.__PH_POSTHOG_ON, false);
   queued[1].loaded(client);
-  assert.equal(seen.some((entry) => entry[0] === 'start'), false);
+  assert.equal(seen.filter((entry) => entry[0] === 'start').length, 1);
   assert.equal(seen.filter((entry) => entry[0] === 'opt_in').length, 1);
   assert.ok(seen.some((entry) => entry[0] === 'opt_out'));
+  assert.ok(seen.some((entry) => entry[0] === 'stop'));
+
+  ctx.grant();
+  const resumed = ctx.sandbox.posthog.filter(Array.isArray).map((entry) => entry[0]);
+  assert.ok(resumed.includes('opt_in_capturing'));
+  assert.ok(resumed.includes('startSessionRecording'));
+  assert.equal(ctx.sandbox.__PH_POSTHOG_ON, true);
 });
 
 test('declining analytics opts PostHog out and clears its storage without loading the snippet', () => {
@@ -403,7 +421,6 @@ test('PostHog generate_lead follows a confirmed success and does not require a G
     sessionStorage: storage,
     __PH_GA4_ID: '',
     __PH_POSTHOG_KEY: POSTHOG_KEY,
-    __PH_ANALYTICS_CONSENT: 'denied',
     gtag: (...args) => gtagCalls.push(args),
     posthog: { capture: (name, params) => ph.push({ name, params }) },
     addEventListener: (name, fn) => {
@@ -418,7 +435,7 @@ test('PostHog generate_lead follows a confirmed success and does not require a G
   assert.deepEqual(gtagCalls, []);
   assert.ok(storage.getItem(PENDING_LEAD_KEY));
 
-  win.__PH_ANALYTICS_CONSENT = 'granted';
+  win.__PH_POSTHOG_CONSENT = 'granted';
   listeners['ph-analytics-consent']();
   assert.deepEqual(gtagCalls, []);
   assert.equal(ph.length, 1);
@@ -436,7 +453,7 @@ test('PostHog generate_lead drops personal fields and is not sent for antrag_for
 
   const calls = [];
   const win = {
-    __PH_ANALYTICS_CONSENT: 'granted',
+    __PH_POSTHOG_CONSENT: 'granted',
     __PH_POSTHOG_KEY: POSTHOG_KEY,
     posthog: { capture: (name, params) => calls.push({ name, params }) },
   };
@@ -452,7 +469,7 @@ test('PostHog generate_lead drops personal fields and is not sent for antrag_for
     true
   );
   assert.deepEqual(calls, [{ name: 'generate_lead', params: leadInput }]);
-  win.__PH_ANALYTICS_CONSENT = 'denied';
+  win.__PH_POSTHOG_CONSENT = 'denied';
   assert.equal(capturePosthog(win, 'generate_lead', leadInput), false);
   assert.equal(calls.length, 1);
 
@@ -501,7 +518,7 @@ test('book_call_click reaches PostHog without a GA4 id, and book_call_complete s
   const gtagCalls = [];
   const doc = fakeDocument({
     gtag: (...args) => gtagCalls.push(args),
-    __PH_ANALYTICS_CONSENT: 'granted',
+    __PH_POSTHOG_CONSENT: 'granted',
     __PH_GA4_ID: '',
     __PH_POSTHOG_KEY: POSTHOG_KEY,
     pathname: '/de/',
@@ -564,13 +581,14 @@ test('visitor-facing source has no cal.com link yet', () => {
   }
 });
 
-function fakeDocument({ gtag, __PH_ANALYTICS_CONSENT, __PH_GA4_ID, __PH_POSTHOG_KEY, pathname, posthog }) {
+function fakeDocument({ gtag, __PH_GA4_CONSENT, __PH_POSTHOG_CONSENT, __PH_GA4_ID, __PH_POSTHOG_KEY, pathname, posthog }) {
   const listeners = [];
   const doc = {
     documentElement: { dataset: {} },
     defaultView: {
       gtag,
-      __PH_ANALYTICS_CONSENT,
+      __PH_GA4_CONSENT,
+      __PH_POSTHOG_CONSENT,
       __PH_GA4_ID,
       __PH_POSTHOG_KEY,
       posthog,
@@ -651,7 +669,7 @@ function bootPosthog(source, { consent, hostname = 'praemien-hilfe.ch', local = 
     },
   };
   sandbox.window = sandbox;
-  if (consent) sandbox.__PH_ANALYTICS_CONSENT = consent;
+  if (consent) sandbox.__PH_POSTHOG_CONSENT = consent;
   vm.createContext(sandbox);
   vm.runInContext(source, sandbox);
   return {
@@ -660,11 +678,11 @@ function bootPosthog(source, { consent, hostname = 'praemien-hilfe.ch', local = 
     localStorage,
     sessionStorage,
     grant() {
-      sandbox.__PH_ANALYTICS_CONSENT = 'granted';
+      sandbox.__PH_POSTHOG_CONSENT = 'granted';
       listeners['ph-analytics-consent']?.();
     },
     deny() {
-      sandbox.__PH_ANALYTICS_CONSENT = 'denied';
+      sandbox.__PH_POSTHOG_CONSENT = 'denied';
       listeners['ph-analytics-consent']?.();
     },
   };

@@ -73,7 +73,7 @@ test('the initial banner bar has Accept and Setup and no third button', () => {
   assert.equal(bar.includes('cookies.back'), false);
   assert.equal(bar.includes('cookies.refused'), false);
 
-  const panel = banner.slice(banner.indexOf('export function CookieSettingsPanel'), banner.indexOf('function blankChoice'));
+  const panel = banner.slice(banner.indexOf('export function CookieSettingsPanel'), banner.indexOf('export default function CookieBanner'));
   assert.match(panel, /role="switch"/);
   assert.match(panel, /cookies\.accepted/);
   assert.match(panel, /cookies\.refused/);
@@ -85,6 +85,11 @@ test('the initial banner bar has Accept and Setup and no third button', () => {
   assert.match(backFn, /setPanel\(false\)/);
   assert.equal(backFn.includes('__PH_APPLY_CONSENT'), false);
   assert.equal(backFn.includes('setVisible(false)'), false);
+  assert.match(banner, /useState\(\(\) => acceptAll\(ids\)\)/);
+  assert.match(banner, /return acceptAll\(ids\)/);
+  assert.equal(banner.includes('choice[id] = false'), false);
+  const ids = ['gtm', 'ads', 'ga4', 'hubspot', 'posthog'];
+  assert.deepEqual(acceptAll(ids), { gtm: true, ads: true, ga4: true, hubspot: true, posthog: true });
   assert.equal(read('src/components/Footer.astro').includes('ph-open-cookie-settings'), true);
 });
 

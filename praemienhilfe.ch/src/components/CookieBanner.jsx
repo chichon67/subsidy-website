@@ -96,30 +96,30 @@ export function CookieSettingsPanel({ dict, trackerIds, choice, onToggle, onSave
   );
 }
 
-function blankChoice(ids) {
-  const choice = {};
-  for (const id of ids) choice[id] = false;
-  return choice;
-}
-
 export default function CookieBanner({ dict, trackerIds = [] }) {
   const ids = Array.isArray(trackerIds) ? trackerIds : [];
   const [visible, setVisible] = useState(true);
   const [panel, setPanel] = useState(false);
   const [canClose, setCanClose] = useState(false);
-  const [choice, setChoice] = useState(() => blankChoice(ids));
+  // First visit shows every switch on. Nothing loads until Accept or Save.
+  const [choice, setChoice] = useState(() => acceptAll(ids));
+
+  function shownChoice(state) {
+    if (state?.complete && state.choice) return { ...acceptAll(ids), ...state.choice };
+    return acceptAll(ids);
+  }
 
   useEffect(() => {
     const state = window.__PH_CONSENT_STATE;
     if (state?.complete && state.choice) {
-      setChoice({ ...blankChoice(ids), ...state.choice });
+      setChoice(shownChoice(state));
       setCanClose(true);
       setVisible(false);
     }
     function openSettings() {
       window.__PH_OPEN_COOKIE_SETTINGS = false;
       const latest = window.__PH_CONSENT_STATE;
-      if (latest?.choice) setChoice({ ...blankChoice(ids), ...latest.choice });
+      setChoice(shownChoice(latest));
       setCanClose(!!latest?.complete);
       delete document.documentElement.dataset.phConsent;
       setPanel(true);
@@ -131,8 +131,7 @@ export default function CookieBanner({ dict, trackerIds = [] }) {
   }, [ids]);
 
   function backToBanner() {
-    const latest = window.__PH_CONSENT_STATE;
-    setChoice(latest?.complete && latest.choice ? { ...blankChoice(ids), ...latest.choice } : blankChoice(ids));
+    setChoice(shownChoice(window.__PH_CONSENT_STATE));
     setPanel(false);
   }
 

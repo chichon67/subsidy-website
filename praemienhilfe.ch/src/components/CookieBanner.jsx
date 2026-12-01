@@ -36,7 +36,7 @@ export function CookieBannerBar({ dict, onAccept, onSetup }) {
   );
 }
 
-export function CookieSettingsPanel({ dict, trackerIds, choice, onToggle, onSave, onClose }) {
+export function CookieSettingsPanel({ dict, trackerIds, choice, onToggle, onSave, onBack, onClose }) {
   return (
     <div className="fixed inset-0 z-[110] bg-dark/50 flex items-end md:items-center justify-center p-4">
       <div
@@ -74,9 +74,14 @@ export function CookieSettingsPanel({ dict, trackerIds, choice, onToggle, onSave
             );
           })}
         </ul>
-        <button type="button" onClick={onSave} className={`mt-4 w-full ${primaryButton}`}>
-          {t(dict, 'cookies.save')}
-        </button>
+        <div className="mt-4 flex flex-col sm:flex-row gap-2.5">
+          <button type="button" onClick={onBack} className={`sm:flex-1 ${secondaryButton}`}>
+            {t(dict, 'cookies.back')}
+          </button>
+          <button type="button" onClick={onSave} className={`sm:flex-1 ${primaryButton}`}>
+            {t(dict, 'cookies.save')}
+          </button>
+        </div>
         {onClose && (
           <button
             type="button"
@@ -125,6 +130,12 @@ export default function CookieBanner({ dict, trackerIds = [] }) {
     return () => window.removeEventListener('ph-open-cookie-settings', openSettings);
   }, [ids]);
 
+  function backToBanner() {
+    const latest = window.__PH_CONSENT_STATE;
+    setChoice(latest?.complete && latest.choice ? { ...blankChoice(ids), ...latest.choice } : blankChoice(ids));
+    setPanel(false);
+  }
+
   function persist(next) {
     window.__PH_APPLY_CONSENT?.(next);
     document.documentElement.dataset.phConsent = 'saved';
@@ -145,6 +156,7 @@ export default function CookieBanner({ dict, trackerIds = [] }) {
           choice={choice}
           onToggle={(id) => setChoice((current) => ({ ...current, [id]: current[id] !== true }))}
           onSave={() => persist(choice)}
+          onBack={backToBanner}
           onClose={canClose ? () => { document.documentElement.dataset.phConsent = 'saved'; setPanel(false); setVisible(false); } : null}
         />
       ) : (

@@ -46,10 +46,13 @@ test('cookie buttons are localized and the site has no French locale', () => {
   const dicts = Object.fromEntries(LOCALES.map((lang) => [lang, JSON.parse(read(`src/i18n/dictionaries/${lang}.json`))]));
   assert.equal(dicts.de.cookies.accept, 'Akzeptieren');
   assert.equal(dicts.de.cookies.setup, 'Einstellungen');
+  assert.equal(dicts.de.cookies.back, 'Zurück');
   assert.equal(dicts.en.cookies.accept, 'Accept');
   assert.equal(dicts.en.cookies.setup, 'Setup');
+  assert.equal(dicts.en.cookies.back, 'Back');
   assert.equal(dicts.es.cookies.accept, 'Aceptar');
   assert.equal(dicts.es.cookies.setup, 'Configurar');
+  assert.equal(dicts.es.cookies.back, 'Volver');
   for (const lang of LOCALES) {
     for (const id of KNOWN) {
       assert.equal(typeof dicts[lang].cookies.trackers[id].name, 'string');
@@ -67,6 +70,7 @@ test('the initial banner bar has Accept and Setup and no third button', () => {
   assert.match(bar, /cookies\.accept/);
   assert.equal(bar.includes('cookies.save'), false);
   assert.equal(bar.includes('cookies.close'), false);
+  assert.equal(bar.includes('cookies.back'), false);
   assert.equal(bar.includes('cookies.refused'), false);
 
   const panel = banner.slice(banner.indexOf('export function CookieSettingsPanel'), banner.indexOf('function blankChoice'));
@@ -74,6 +78,13 @@ test('the initial banner bar has Accept and Setup and no third button', () => {
   assert.match(panel, /cookies\.accepted/);
   assert.match(panel, /cookies\.refused/);
   assert.match(panel, /cookies\.save/);
+  assert.match(panel, /onBack/);
+  assert.match(panel, /cookies\.back/);
+  assert.match(panel, /secondaryButton/);
+  const backFn = banner.slice(banner.indexOf('function backToBanner'), banner.indexOf('function persist'));
+  assert.match(backFn, /setPanel\(false\)/);
+  assert.equal(backFn.includes('__PH_APPLY_CONSENT'), false);
+  assert.equal(backFn.includes('setVisible(false)'), false);
   assert.equal(read('src/components/Footer.astro').includes('ph-open-cookie-settings'), true);
 });
 

@@ -250,6 +250,7 @@
     "body": "Tracker laufen nur nach Ihrer Zustimmung. Akzeptieren erlaubt alle aktiven Tracker. Einstellungen öffnet die Auswahl für jeden Tracker.",
     "accept": "Akzeptieren",
     "setup": "Einstellungen",
+    "back": "Zurück",
     "panelTitle": "Tracker-Einstellungen",
     "panelBody": "Jeder Tracker kann einzeln akzeptiert oder abgelehnt werden.",
     "save": "Auswahl speichern",

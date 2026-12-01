@@ -250,6 +250,7 @@
     "body": "Los rastreadores solo funcionan si usted lo acepta. Aceptar permite todos los rastreadores activos. Configurar abre la elección de cada uno.",
     "accept": "Aceptar",
     "setup": "Configurar",
+    "back": "Volver",
     "panelTitle": "Configuración de rastreadores",
     "panelBody": "Cada rastreador se puede aceptar o rechazar por separado.",
     "save": "Guardar selección",

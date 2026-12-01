@@ -250,6 +250,7 @@
     "body": "Trackers run only after you agree. Accept allows every active tracker. Setup opens a choice for each tracker.",
     "accept": "Accept",
     "setup": "Setup",
+    "back": "Back",
     "panelTitle": "Tracker settings",
     "panelBody": "Each tracker can be accepted or refused on its own.",
     "save": "Save choices",

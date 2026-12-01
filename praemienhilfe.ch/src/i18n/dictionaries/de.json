@@ -244,5 +244,41 @@
     },
     "confirmationNote": "Sie erhalten in Kürze eine Bestätigung per E-Mail.",
     "backHome": "Zurück zur Startseite"
+  },
+  "cookies": {
+    "title": "Cookies und Tracker",
+    "body": "Tracker laufen nur nach Ihrer Zustimmung. Akzeptieren erlaubt alle aktiven Tracker. Konfigurieren öffnet die Auswahl für jeden Tracker.",
+    "accept": "Akzeptieren",
+    "setup": "Konfigurieren",
+    "back": "Zurück",
+    "panelTitle": "Tracker-Einstellungen",
+    "panelBody": "Jeder Tracker kann einzeln akzeptiert oder abgelehnt werden.",
+    "save": "Auswahl speichern",
+    "accepted": "Akzeptiert",
+    "refused": "Abgelehnt",
+    "close": "Schliessen",
+    "settings": "Cookie-Einstellungen",
+    "trackers": {
+      "gtm": {
+        "name": "Google Tag Manager",
+        "body": "Lädt die Google-Tag-Verwaltung dieser Website (GTM-KPB3KQXN)."
+      },
+      "ads": {
+        "name": "Google Ads",
+        "body": "Misst Anzeigen-Conversions (AW-18005574565)."
+      },
+      "ga4": {
+        "name": "Google Analytics",
+        "body": "Misst Besuche auf dieser Website."
+      },
+      "hubspot": {
+        "name": "HubSpot",
+        "body": "HubSpot-Tracking für diese Website."
+      },
+      "posthog": {
+        "name": "PostHog",
+        "body": "Produktanalyse mit Autocapture und Sitzungsaufzeichnung. Eingaben in Formularen und im Rechner bleiben maskiert."
+      }
+    }
   }
 }

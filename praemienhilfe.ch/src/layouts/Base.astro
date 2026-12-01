@@ -1,14 +1,17 @@
 ---
-// src/layouts/Base.astro — HubSpot cookie banner version
+// src/layouts/Base.astro
 import Header from '../components/Header.astro';
 import Footer from '../components/Footer.astro';
 import ExitIntentPopup from '../components/ExitIntentPopup.jsx';
 import StickyFunnelWidget from '../components/StickyFunnelWidget.jsx';
+import CookieBanner from '../components/CookieBanner.jsx';
 import '../styles/global.css';
 import { htmlLang, getDictionary, localePath, t } from '../i18n/index.js';
 import { getLocalizedUrls } from '../i18n/pageUrls.js';
 import { breadcrumbSchema, crumbsFor, faqSchema, organizationSchema, websiteSchema } from '../seo/schema.js';
-import { normalizeGa4Id } from '../lib/analytics.js';
+import { normalizeGa4Id, SITE } from '../lib/analytics.js';
+import { ADS_ID, GTM_ID, HUBSPOT_SRC, activeTrackers, consentBootstrapScript } from '../lib/consent.js';
+import { normalizePosthogKey, posthogBootstrapScript } from '../lib/posthog.js';
 
 export interface Props {
   title: string;
@@ -39,10 +42,10 @@ const alternates = pageKey ? getLocalizedUrls(pageKey) : null;
 const ogLocale = { de: 'de_CH', en: 'en_CH', es: 'es_CH' }[lang];
 
 // GA4: set PUBLIC_GA4_ID in Netlify (Site settings → Environment variables) and redeploy.
-// Empty or placeholder values do not load a GA4 config. GTM and the Ads tag stay.
+// Empty or placeholder values leave GA4 off the banner and out of gtag config.
 const ga4Id = normalizeGa4Id(import.meta.env.PUBLIC_GA4_ID);
-const adsId = 'AW-18005574565';
-const gtagLoaderId = ga4Id || adsId;
+const posthogKey = normalizePosthogKey(import.meta.env.PUBLIC_POSTHOG_KEY);
+const trackerIds = activeTrackers({ ga4Id, posthogKey });
 
 // Pages that render their own embedded funnel link straight to it in-page:
 // the homepage (#pruefen) and every canton-landing page, which all share the
@@ -76,13 +79,8 @@ const mobileCtaLabel = cantonName ? t(dict, 'mobileCta.canton', { canton: canton
       gtag('set', 'url_passthrough', true);
     </script>
 
-    <!-- 2) Google Tag Manager -->
-    <script is:inline>(function(w,d,s,l,i){w[l]=w[l]||[];w[l].push({'gtm.start':
-    new Date().getTime(),event:'gtm.js'});var f=d.getElementsByTagName(s)[0],
-    j=d.createElement(s),dl=l!='dataLayer'?'&l='+l:'';j.async=true;j.src=
-    'https://www.googletagmanager.com/gtm.js?id='+i+dl;f.parentNode.insertBefore(j,f);
-    })(window,document,'script','dataLayer','GTM-KPB3KQXN');</script>
-    <!-- End Google Tag Manager -->
+    <!-- 2) Tracker consent. Loads GTM, gtag, and HubSpot only after that tracker's own choice. -->
+    <script is:inline set:html={consentBootstrapScript({ ga4Id, adsId: ADS_ID, gtmId: GTM_ID, hubspotSrc: HUBSPOT_SRC, trackerIds })}></script>
 
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
@@ -106,40 +104,12 @@ const mobileCtaLabel = cantonName ? t(dict, 'mobileCta.canton', { canton: canton
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
 
-    <!-- 3) Single gtag.js loader shared by GA4 and the Google Ads tag —
-         do not add a second googletagmanager.com/gtag/js script tag. -->
-    <script is:inline async src={`https://www.googletagmanager.com/gtag/js?id=${gtagLoaderId}`}></script>
-    <script define:vars={{ ga4Id, adsId }}>
-      window.__PH_GA4_ID = ga4Id;
-      gtag('js', new Date());
-      if (ga4Id) gtag('config', ga4Id);
-      gtag('config', adsId);
-    </script>
+    <!-- 3) PostHog EU Cloud. Empty PUBLIC_POSTHOG_KEY leaves this off.
+         Loads only after the PostHog toggle is accepted. Autocapture and
+         session replay run only after that grant. Inputs stay masked. -->
+    <script is:inline set:html={posthogBootstrapScript(import.meta.env.PUBLIC_POSTHOG_KEY, import.meta.env.PUBLIC_POSTHOG_HOST, SITE)}></script>
 
-    <!-- 4) HUBSPOT (tracking + cookie consent banner) -->
-    <script is:inline type="text/javascript" id="hs-script-loader" async defer src="//js-eu1.hs-scripts.com/147491840.js"></script>
-
-    <!-- 5) BRIDGE: HubSpot banner choice -> Google Consent Mode update.
-         Fires on page load (stored choice) and whenever the visitor clicks the banner. -->
-    <script is:inline>
-      var _hsp = window._hsp = window._hsp || [];
-      _hsp.push(['addPrivacyConsentListener', function (consent) {
-        var c = consent.categories || {};
-        var analytics = consent.allowed || !!c.analytics;
-        var ads = consent.allowed || !!c.advertisement;
-        gtag('consent', 'update', {
-          analytics_storage: analytics ? 'granted' : 'denied',
-          ad_storage: ads ? 'granted' : 'denied',
-          ad_user_data: ads ? 'granted' : 'denied',
-          ad_personalization: ads ? 'granted' : 'denied'
-        });
-        window.__PH_ANALYTICS_CONSENT = analytics ? 'granted' : 'denied';
-        window.dispatchEvent(new Event('ph-analytics-consent'));
-        window.dataLayer.push({ event: 'consent_update', consent_analytics: analytics, consent_ads: ads });
-      }]);
-    </script>
-
-    <!-- 6) LEAD ATTRIBUTION: first landing of this tab session (UTM, referrer,
+    <!-- 4) LEAD ATTRIBUTION: first landing of this tab session (UTM, referrer,
          landing page). Sent only with a form. No cookies, no extra analytics. -->
     <script>
       import { rememberFirstTouch } from '../lib/attribution.js';
@@ -149,10 +119,6 @@ const mobileCtaLabel = cantonName ? t(dict, 'mobileCta.canton', { canton: canton
     {jsonLd.map((block) => <script type="application/ld+json" set:html={JSON.stringify(block).replace(/</g, '\\u003c')} />)}
   </head>
   <body>
-    <!-- Google Tag Manager (noscript) -->
-    <noscript><iframe src="https://www.googletagmanager.com/ns.html?id=GTM-KPB3KQXN"
-    height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
-    <!-- End Google Tag Manager (noscript) -->
     <div id="top"></div>
     {chrome && <Header activePage={activePage} lang={lang} />}
     {chrome ? (
@@ -177,6 +143,7 @@ const mobileCtaLabel = cantonName ? t(dict, 'mobileCta.canton', { canton: canton
       )
     }
 
+    <CookieBanner client:load dict={dict} trackerIds={trackerIds} />
     {chrome && <ExitIntentPopup client:load lang={lang} dict={dict} />}
     {chrome && <StickyFunnelWidget client:idle activePage={activePage} cantonName={cantonName} lang={lang} dict={dict} />}
 

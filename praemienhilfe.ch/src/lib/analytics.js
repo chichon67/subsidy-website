@@ -1,9 +1,11 @@
-// GA4 lead events for praemien-hilfe.ch.
+// GA4 and PostHog lead events for praemien-hilfe.ch.
 //
-// The measurement ID is build-time config (PUBLIC_GA4_ID). Consent Mode v2
-// stays denied until the existing HubSpot banner grants analytics. Events
-// carry only the allowlisted fields below — never name, email, phone, or
-// message text.
+// GA4 still needs PUBLIC_GA4_ID and the GA4 toggle. PostHog needs a phc_
+// project token and the PostHog toggle, and does not wait for a GA4 id.
+// Consent Mode v2 stays denied until the banner grants that tracker.
+// Events carry only the allowlisted fields below — never name, email, phone,
+// or message text.
+import { isPosthogEvent, normalizePosthogKey } from './posthog.js';
 
 export const SITE = 'praemien';
 export const PENDING_LEAD_KEY = 'phPendingGenerateLead';
@@ -53,6 +55,45 @@ export function decideGenerateLead({ phase, ok, consent, ga4Id, input }) {
   return buildGenerateLeadEvent(input);
 }
 
+// Same success rule as GA4, but the destination is PostHog. A missing GA4 id
+// does not block it. antrag_form_submit is not a lead event.
+export function decidePosthogLead({ phase, ok, consent, posthogKey, input }) {
+  if (phase !== 'success' || ok !== true) return null;
+  if (consent !== true || !normalizePosthogKey(posthogKey)) return null;
+  return buildGenerateLeadEvent(input);
+}
+
+function posthogParams(name, params) {
+  if (name === 'generate_lead') return buildGenerateLeadEvent(params);
+  if (name === 'book_call_click') {
+    if (!params || params.site !== SITE) return null;
+    const linkUrl = safeCalUrl(params.link_url);
+    const cta = String(params.cta_location || '');
+    if (!linkUrl || !/^[a-z0-9_-]{1,80}$/.test(cta)) return null;
+    return { site: SITE, cta_location: cta, link_url: linkUrl };
+  }
+  if (name === 'book_call_complete') {
+    if (!params || params.site !== SITE) return null;
+    return { site: SITE };
+  }
+  return null;
+}
+
+export function capturePosthog(win, name, params) {
+  if (!win || win.__PH_POSTHOG_CONSENT !== 'granted') return false;
+  if (!normalizePosthogKey(win.__PH_POSTHOG_KEY) || !isPosthogEvent(name)) return false;
+  const capture = win.posthog?.capture;
+  if (typeof capture !== 'function') return false;
+  const clean = posthogParams(name, params);
+  if (!clean) return false;
+  try {
+    capture(name, clean);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 export function stashPendingGenerateLead(input, storage = typeof sessionStorage !== 'undefined' ? sessionStorage : null) {
   const event = buildGenerateLeadEvent({ ...input, site: SITE });
   if (!event || !storage) return false;
@@ -63,7 +104,16 @@ export function stashPendingGenerateLead(input, storage = typeof sessionStorage 
   return true;
 }
 
-export function takePendingGenerateLead({ consent, ga4Id, now = Date.now() }, storage) {
+function decidedConsent(value) {
+  if (value === true) return true;
+  if (value === false) return false;
+  return undefined;
+}
+
+// ga4Consent / posthogConsent are true (accepted), false (refused), or
+// undefined (the visitor has not chosen yet). A lead waits until every
+// configured destination has a choice, then goes only to the accepted ones.
+export function takePendingGenerateLead({ ga4Consent, posthogConsent, ga4Id, posthogKey, now = Date.now() }, storage) {
   if (!storage) return { action: 'none' };
   const raw = storage.getItem(PENDING_LEAD_KEY);
   if (!raw) return { action: 'none' };
@@ -78,15 +128,33 @@ export function takePendingGenerateLead({ consent, ga4Id, now = Date.now() }, st
     storage.removeItem(PENDING_LEAD_KEY);
     return { action: 'drop' };
   }
-  if (!normalizeGa4Id(ga4Id)) {
+  const ga4On = !!normalizeGa4Id(ga4Id);
+  const posthogOn = !!normalizePosthogKey(posthogKey);
+  if (!ga4On && !posthogOn) {
     storage.removeItem(PENDING_LEAD_KEY);
     return { action: 'drop' };
   }
-  if (consent !== true) return { action: 'wait' };
+  const ga4Decision = decidedConsent(ga4Consent);
+  const posthogDecision = decidedConsent(posthogConsent);
+  if ((ga4On && ga4Decision === undefined) || (posthogOn && posthogDecision === undefined)) {
+    return { action: 'wait' };
+  }
+  const toGa4 = ga4On && ga4Decision === true;
+  const toPosthog = posthogOn && posthogDecision === true;
+  if (!toGa4 && !toPosthog) {
+    storage.removeItem(PENDING_LEAD_KEY);
+    return { action: 'drop' };
+  }
   const event = buildGenerateLeadEvent(pending);
   storage.removeItem(PENDING_LEAD_KEY);
   if (!event) return { action: 'drop' };
-  return { action: 'send', event };
+  return { action: 'send', event, toGa4, toPosthog };
+}
+
+function consentFlag(flag) {
+  if (flag === 'granted') return true;
+  if (flag === 'denied') return false;
+  return undefined;
 }
 
 export function flushPendingGenerateLead(win = typeof window !== 'undefined' ? window : undefined) {
@@ -97,16 +165,21 @@ export function flushPendingGenerateLead(win = typeof window !== 'undefined' ? w
     if (settled) return true;
     const decision = takePendingGenerateLead(
       {
-        consent: win.__PH_ANALYTICS_CONSENT === 'granted',
+        ga4Consent: consentFlag(win.__PH_GA4_CONSENT),
+        posthogConsent: consentFlag(win.__PH_POSTHOG_CONSENT),
         ga4Id: win.__PH_GA4_ID,
+        posthogKey: win.__PH_POSTHOG_KEY,
         now: Date.now(),
       },
       storage
     );
     if (decision.action === 'wait') return false;
     settled = true;
-    if (decision.action === 'send' && typeof win.gtag === 'function') {
-      win.gtag('event', 'generate_lead', decision.event);
+    if (decision.action === 'send') {
+      if (decision.toGa4 && typeof win.gtag === 'function') {
+        win.gtag('event', 'generate_lead', decision.event);
+      }
+      if (decision.toPosthog) capturePosthog(win, 'generate_lead', decision.event);
     }
     return true;
   };
@@ -164,8 +237,7 @@ export function ctaLocation({ pathname, sectionId, explicit }) {
   return value.slice(0, 80);
 }
 
-export function calClickEvent(rawUrl, { consent, ga4Id, pathname, sectionId, explicit } = {}) {
-  if (consent !== true || !normalizeGa4Id(ga4Id)) return null;
+function bookingClickParams(rawUrl, { pathname, sectionId, explicit } = {}) {
   const linkUrl = safeCalUrl(rawUrl);
   if (!linkUrl) return null;
   return {
@@ -175,11 +247,23 @@ export function calClickEvent(rawUrl, { consent, ga4Id, pathname, sectionId, exp
   };
 }
 
+export function calClickEvent(rawUrl, opts = {}) {
+  if (opts.consent !== true || !normalizeGa4Id(opts.ga4Id)) return null;
+  return bookingClickParams(rawUrl, opts);
+}
+
+export function posthogCalClickEvent(rawUrl, opts = {}) {
+  if (opts.consent !== true || !normalizePosthogKey(opts.posthogKey)) return null;
+  return bookingClickParams(rawUrl, opts);
+}
+
 // Optional Cal embed callback. praemien-hilfe.ch has no embed today; the
 // helper stays consent-gated so a future bookingSuccessfulV2 hook cannot
-// send a booking without analytics consent or a measurement ID.
-export function bookCallCompleteEvent({ consent, ga4Id } = {}) {
-  if (consent !== true || !normalizeGa4Id(ga4Id)) return null;
+// send a booking without analytics consent. GA4 still needs a measurement
+// id. PostHog needs its project token and does not need the GA4 id.
+export function bookCallCompleteEvent({ consent, ga4Id, posthogKey } = {}) {
+  if (consent !== true) return null;
+  if (!normalizeGa4Id(ga4Id) && !normalizePosthogKey(posthogKey)) return null;
   return { site: SITE };
 }
 
@@ -201,15 +285,20 @@ export function installCalLinkTracking(doc = typeof document !== 'undefined' ? d
     if (!rawUrl || !isCalLink(rawUrl)) return;
     const node = event.target.closest('a[href], [data-cal-link]');
     const section = node?.closest?.('section[id]')?.id || '';
-    const params = calClickEvent(rawUrl, {
-      consent: doc.defaultView?.__PH_ANALYTICS_CONSENT === 'granted',
-      ga4Id: doc.defaultView?.__PH_GA4_ID,
-      pathname: doc.defaultView?.location?.pathname || '',
+    const view = doc.defaultView;
+    const shared = {
+      ga4Id: view?.__PH_GA4_ID,
+      posthogKey: view?.__PH_POSTHOG_KEY,
+      pathname: view?.location?.pathname || '',
       sectionId: section,
       explicit: node?.getAttribute?.('data-cta-location') || '',
+    };
+    const params = calClickEvent(rawUrl, { ...shared, consent: view?.__PH_GA4_CONSENT === 'granted' });
+    if (params && typeof view?.gtag === 'function') view.gtag('event', 'book_call_click', params);
+    const posthogParamsForClick = posthogCalClickEvent(rawUrl, {
+      ...shared,
+      consent: view?.__PH_POSTHOG_CONSENT === 'granted',
     });
-    if (!params) return;
-    const gtag = doc.defaultView?.gtag;
-    if (typeof gtag === 'function') gtag('event', 'book_call_click', params);
+    if (posthogParamsForClick) capturePosthog(view, 'book_call_click', posthogParamsForClick);
   });
 }

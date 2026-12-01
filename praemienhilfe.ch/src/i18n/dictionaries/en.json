@@ -244,5 +244,41 @@
     },
     "confirmationNote": "You will receive a confirmation email shortly.",
     "backHome": "Back to homepage"
+  },
+  "cookies": {
+    "title": "Cookies and trackers",
+    "body": "Trackers run only after you agree. Accept allows every active tracker. Configure opens a choice for each tracker.",
+    "accept": "Accept",
+    "setup": "Configure",
+    "back": "Back",
+    "panelTitle": "Tracker settings",
+    "panelBody": "Each tracker can be accepted or refused on its own.",
+    "save": "Save choices",
+    "accepted": "Accepted",
+    "refused": "Refused",
+    "close": "Close",
+    "settings": "Cookie settings",
+    "trackers": {
+      "gtm": {
+        "name": "Google Tag Manager",
+        "body": "Loads this site's Google tag manager (GTM-KPB3KQXN)."
+      },
+      "ads": {
+        "name": "Google Ads",
+        "body": "Measures ad conversions (AW-18005574565)."
+      },
+      "ga4": {
+        "name": "Google Analytics",
+        "body": "Measures visits to this site."
+      },
+      "hubspot": {
+        "name": "HubSpot",
+        "body": "HubSpot tracking for this site."
+      },
+      "posthog": {
+        "name": "PostHog",
+        "body": "Product analytics with autocapture and session replay. Form and calculator inputs stay masked."
+      }
+    }
   }
 }

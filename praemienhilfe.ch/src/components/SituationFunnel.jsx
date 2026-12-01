@@ -33,7 +33,8 @@ export default function SituationFunnel({ canton, lang = 'de', dict }) {
   return (
     <div
       id="funnel"
-      className="mt-8 bg-white border border-[#E2E8EA] border-t-4 border-t-teal rounded-[10px] shadow-[0_3px_16px_rgba(26,26,42,0.07)] px-7 pt-6 pb-7"
+      data-private
+      className="ph-no-capture mt-8 bg-white border border-[#E2E8EA] border-t-4 border-t-teal rounded-[10px] shadow-[0_3px_16px_rgba(26,26,42,0.07)] px-7 pt-6 pb-7"
     >
       <div className="text-xl font-bold mb-4 tracking-tight">{t(d, 'situationSelector.heading')}</div>
       <div className="grid gap-2.5">

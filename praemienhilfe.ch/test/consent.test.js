@@ -45,10 +45,10 @@ test('cookie buttons are localized and the site has no French locale', () => {
   assert.deepEqual(LOCALES, ['de', 'en', 'es']);
   const dicts = Object.fromEntries(LOCALES.map((lang) => [lang, JSON.parse(read(`src/i18n/dictionaries/${lang}.json`))]));
   assert.equal(dicts.de.cookies.accept, 'Akzeptieren');
-  assert.equal(dicts.de.cookies.setup, 'Einstellungen');
+  assert.equal(dicts.de.cookies.setup, 'Konfigurieren');
   assert.equal(dicts.de.cookies.back, 'Zurück');
   assert.equal(dicts.en.cookies.accept, 'Accept');
-  assert.equal(dicts.en.cookies.setup, 'Setup');
+  assert.equal(dicts.en.cookies.setup, 'Configure');
   assert.equal(dicts.en.cookies.back, 'Back');
   assert.equal(dicts.es.cookies.accept, 'Aceptar');
   assert.equal(dicts.es.cookies.setup, 'Configurar');
@@ -62,7 +62,7 @@ test('cookie buttons are localized and the site has no French locale', () => {
   assert.equal(readdirSync(join(root, 'src/i18n/dictionaries')).includes('fr.json'), false);
 });
 
-test('the initial banner bar has Accept and Setup and no third button', () => {
+test('the initial banner bar has Accept and Configure and no third button', () => {
   const banner = read('src/components/CookieBanner.jsx');
   const bar = banner.slice(banner.indexOf('export function CookieBannerBar'), banner.indexOf('export function CookieSettingsPanel'));
   assert.equal(bar.match(/<button/g).length, 2);

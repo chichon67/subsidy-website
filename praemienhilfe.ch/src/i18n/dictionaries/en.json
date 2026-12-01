@@ -247,9 +247,9 @@
   },
   "cookies": {
     "title": "Cookies and trackers",
-    "body": "Trackers run only after you agree. Accept allows every active tracker. Setup opens a choice for each tracker.",
+    "body": "Trackers run only after you agree. Accept allows every active tracker. Configure opens a choice for each tracker.",
     "accept": "Accept",
-    "setup": "Setup",
+    "setup": "Configure",
     "back": "Back",
     "panelTitle": "Tracker settings",
     "panelBody": "Each tracker can be accepted or refused on its own.",

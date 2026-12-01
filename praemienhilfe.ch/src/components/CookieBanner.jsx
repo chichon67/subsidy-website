@@ -1,5 +1,5 @@
-// Site cookie banner. The first bar has two actions: Accept and Setup.
-// Setup lists each active tracker with its own accept/refuse switch.
+// Site cookie banner. The first bar has two actions: Accept and Configure.
+// Configure lists each active tracker with its own accept/refuse switch.
 import { useEffect, useState } from 'react';
 import { acceptAll } from '../lib/consent.js';
 import { t } from '../i18n/index.js';

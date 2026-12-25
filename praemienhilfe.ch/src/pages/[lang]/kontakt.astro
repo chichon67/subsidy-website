@@ -1,17 +1,14 @@
 ---
 // src/pages/[lang]/kontakt.astro
 import Base from '../../layouts/Base.astro';
-import Hero from '../../components/Hero.astro';
 import { LOCALES } from '../../i18n/locales.js';
 import { canonicalFor } from '../../i18n/pageUrls.js';
-import { getCanton } from '../../data/cantons.js';
 
 export function getStaticPaths() {
   return LOCALES.map((lang) => ({ params: { lang } }));
 }
 
 const { lang } = Astro.params;
-const canton = getCanton('basel-stadt', lang);
 
 const TITLES = {
   de: 'Kontakt | praemien-hilfe.ch',
@@ -23,6 +20,11 @@ const DESCRIPTIONS = {
   en: 'Contact us for a free check of your entitlement to the premium reduction.',
   es: 'Contáctenos para una comprobación gratuita de su derecho a la reducción de primas.',
 };
+const H1 = {
+  de: 'Kontakt',
+  en: 'Contact',
+  es: 'Contacto',
+};
 ---
 
 <Base
@@ -33,5 +35,56 @@ const DESCRIPTIONS = {
   lang={lang}
   pageKey="kontakt"
 >
-  <Hero canton={canton} lang={lang} />
+  <div class="bg-white">
+    <div class="max-w-[900px] mx-auto px-8 py-16">
+      <h1 class="text-[32px] font-bold tracking-tight m-0">{H1[lang]}</h1>
+      <p class="text-base leading-relaxed text-[#3D4A50] mt-5 max-w-[34em]">
+        {DESCRIPTIONS[lang]}
+      </p>
+      <div class="mt-8 grid gap-6 text-[16px] leading-relaxed text-[#3D4A50]">
+        <div>
+          <p class="mt-1">
+            {lang === 'de' && 'E-Mail: '}
+            {lang === 'en' && 'Email: '}
+            {lang === 'es' && 'Correo electrónico: '}
+            <a href="mailto:office@evo-partners.ch" class="text-teal">office@evo-partners.ch</a><br />
+            {lang === 'de' && 'Website: '}
+            {lang === 'en' && 'Website: '}
+            {lang === 'es' && 'Sitio web: '}
+            <a href="https://evo-partners.ch" target="_blank" rel="noopener noreferrer" class="text-teal">evo-partners.ch</a>
+          </p>
+        </div>
+
+        <div>
+          {lang === 'de' && (
+            <p class="mt-1">
+              Firmenname: EVO Partners GmbH<br />
+              Sitz: Zürich, Schweiz<br />
+              c/o ExpertFid &amp; Audit AG<br />
+              Strehlgasse 2<br />
+              8001 Zürich
+            </p>
+          )}
+          {lang === 'en' && (
+            <p class="mt-1">
+              Company name: EVO Partners GmbH<br />
+              Registered seat: Zürich, Switzerland<br />
+              c/o ExpertFid &amp; Audit AG<br />
+              Strehlgasse 2<br />
+              8001 Zürich
+            </p>
+          )}
+          {lang === 'es' && (
+            <p class="mt-1">
+              Razón social: EVO Partners GmbH<br />
+              Domicilio social: Zúrich, Suiza<br />
+              c/o ExpertFid &amp; Audit AG<br />
+              Strehlgasse 2<br />
+              8001 Zürich
+            </p>
+          )}
+        </div>
+      </div>
+    </div>
+  </div>
 </Base>
